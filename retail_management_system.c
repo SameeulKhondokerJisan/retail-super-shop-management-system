@@ -9,20 +9,40 @@
 
 /* ===================== INPUT HELPERS ===================== */
 /* Every read takes one whole line, so a wrong entry cannot leave text behind for the next prompt.
-   At the end of input (Ctrl+D, or a closed pipe) the program exits instead of looping. */
+   A line longer than the field is refused and asked for again, never cut short and saved.
+   Windows line endings (\r\n) are accepted. At the end of input (Ctrl+D, or a closed pipe)
+   the program exits instead of looping. */
 
 static void read_line(char *buf, size_t size) {
-    if (!fgets(buf, (int)size, stdin)) {
-        printf("\n");
-        exit(EXIT_SUCCESS);
-    }
-    size_t len = strcspn(buf, "\n");
-    if (buf[len] == '\n') {
-        buf[len] = '\0';
-    } else {
-        int c; /* line longer than the buffer: drop the rest of it */
-        while ((c = getchar()) != '\n' && c != EOF) {
+    for (;;) {
+        if (!fgets(buf, (int)size, stdin)) {
+            printf("\n");
+            exit(EXIT_SUCCESS);
         }
+        size_t len = strcspn(buf, "\n");
+        int too_long = 0;
+        if (buf[len] == '\n') {
+            buf[len] = '\0';
+        } else {
+            /* The buffer filled up: the line fits only if its end comes next. */
+            int c = getchar();
+            if (c == '\r') {
+                c = getchar();
+            }
+            if (c != '\n' && c != EOF) {
+                too_long = 1;
+                while ((c = getchar()) != '\n' && c != EOF) {
+                }
+            }
+        }
+        len = strlen(buf);
+        if (len > 0 && buf[len - 1] == '\r') {
+            buf[len - 1] = '\0';
+        }
+        if (!too_long) {
+            return;
+        }
+        printf("Too long (at most %lu characters). Try again: ", (unsigned long)(size - 1));
     }
 }
 
